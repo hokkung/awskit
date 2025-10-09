@@ -37,11 +37,26 @@ func (s *Sqs) SendMessage(ctx context.Context, input *SendMessageInput) error {
 		MessageBody:            aws.String(input.MessageBody),
 		MessageDeduplicationId: aws.String(input.MessageDeduplicationID),
 		MessageGroupId:         aws.String(input.MessageGroupID),
+		MessageAttributes:      s.convertToMessageAttribues(input.MessageAttributes),
 	})
 	if err != nil {
 		return err
 	}
 	return nil
+}
+
+func (s *Sqs) convertToMessageAttribues(attrs map[string]string) map[string]types.MessageAttributeValue {
+	if attrs == nil {
+		return nil
+	}
+	messageAttrs := make(map[string]types.MessageAttributeValue, len(attrs))
+	for k, v := range attrs {
+		messageAttrs[k] = types.MessageAttributeValue{
+			DataType:    aws.String("String"),
+			StringValue: &v,
+		}
+	}
+	return messageAttrs
 }
 
 func (s *Sqs) ReceiveMessage(ctx context.Context, input *ReceiveMessageInput) ([]types.Message, error) {
@@ -51,9 +66,13 @@ func (s *Sqs) ReceiveMessage(ctx context.Context, input *ReceiveMessageInput) ([
 	}()
 
 	res, err := s.client.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
-		QueueUrl:            aws.String(input.QueueUrl),
-		MaxNumberOfMessages: input.MaxNumberOdMessages,
-		WaitTimeSeconds:     input.WaitTimeSeconds,
+		QueueUrl:              aws.String(input.QueueUrl),
+		MaxNumberOfMessages:   input.MaxNumberOdMessages,
+		WaitTimeSeconds:       input.WaitTimeSeconds,
+		MessageAttributeNames: []string{"All"},
+		MessageSystemAttributeNames: []types.MessageSystemAttributeName{
+			types.MessageSystemAttributeNameAll,
+		},
 	})
 	if err != nil {
 		return nil, err
